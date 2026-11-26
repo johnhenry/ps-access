@@ -1,10 +1,14 @@
-# Deploy config: serve the static WebHID configurator (web/) only.
-# Override install so node-hid (native, CLI-only) is never built in the container.
+# Deploy config: serve the static WebHID configurator only (web/, built into dist/ by
+# `npm run build`, which versions the module URLs: see scripts/build-web.mjs).
+# node-hid (native, CLI-only, an optionalDependency) is never built in the container.
 [phases.setup]
 nixPkgs = ["nodejs_22"]
 
 [phases.install]
-cmds = ["npm install serve@14"]
+cmds = ["npm ci --omit=optional"]
+
+[phases.build]
+cmds = ["npm run build"]
 
 [start]
-cmd = "./node_modules/.bin/serve web -l tcp://0.0.0.0:${PORT:-5000} --no-clipboard"
+cmd = "npm run start:web"
