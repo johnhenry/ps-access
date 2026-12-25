@@ -372,6 +372,7 @@ const COMMANDS = {
   // Terminal live input view — the CLI parallel to the Monitor blade.
   async monitor(opts) {
     const { decodeInput } = await import("./web/bridge-core.mjs");
+    const { ACCESS_CONTROLLER } = await import("./web/device-descriptor.mjs");
     if (!process.stdout.isTTY) throw new Error("monitor needs an interactive terminal.");
     const devs = resolveTargets(opts, { write: false }).map((sel) => openController(sel));
     const states = new Map();
@@ -388,7 +389,7 @@ const COMMANDS = {
     console.log(`Live monitor — ${devs.length} controller(s). Ctrl-C to exit.\n`);
     for (const { device, info } of devs) {
       device.on("data", (buf) => {
-        const d = buf[0] === 0x01 ? buf.subarray(1) : buf;
+        const d = buf[0] === ACCESS_CONTROLLER.input.reportId ? buf.subarray(1) : buf;
         const { buttons, axes } = decodeInput(d);
         states.set(info.index, { buttons: [...buttons].sort((x, y) => x - y), axes });
         redraw();

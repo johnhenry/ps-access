@@ -8,6 +8,7 @@ import {
   hidSupported, grantedControllers, requestControllers, ensureOpen,
   readProfileRaw, writeProfileRaw, setActiveProfile,
 } from "./hid-web.mjs";
+import { ACCESS_CONTROLLER, buttonBytes } from "./device-descriptor.mjs";
 import { SYMBOLS, symLabel, nameLabel, M, profileSVG, decodePhysical, PHYS_NAMES } from "./controller-render.mjs";
 import {
   PRESETS, toPortable, applyPortable, shareURL, parseShareHash, toFileText, fromFileText,
@@ -803,7 +804,8 @@ function monChipsHTML() {
 }
 function monRawHTML() {
   let h = "";
-  for (let i = 0; i < 63; i++) h += `<div class="b${i === 15 || i === 16 ? " btn" : ""}" data-i="${i}">00</div>`;
+  const btn = buttonBytes();
+  for (let i = 0; i < ACCESS_CONTROLLER.input.size; i++) h += `<div class="b${btn.has(i) ? " btn" : ""}" data-i="${i}">00</div>`;
   return h;
 }
 // Active on-device profile slot for a controller (from the last input report's byte 39), else 0.

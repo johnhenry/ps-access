@@ -3,6 +3,7 @@
 import { profileSVG, decodePhysical, PHYS_NAMES, M } from "./controller-render.mjs";
 import { hidSupported, grantedControllers, requestControllers, ensureOpen, readProfileRaw } from "./hid-web.mjs";
 import { parseProfile } from "./access-protocol.mjs";
+import { ACCESS_CONTROLLER, buttonBytes } from "./device-descriptor.mjs";
 
 const $ = (s) => document.querySelector(s);
 let device = null, profile = null;
@@ -15,7 +16,8 @@ function buildChips() {
 }
 function buildRaw() {
   let h = "";
-  for (let i = 0; i < 63; i++) h += `<div class="b${i === 15 || i === 16 ? " btn" : ""}" data-i="${i}">00</div>`;
+  const btn = buttonBytes();
+  for (let i = 0; i < ACCESS_CONTROLLER.input.size; i++) h += `<div class="b${btn.has(i) ? " btn" : ""}" data-i="${i}">00</div>`;
   $("#raw").innerHTML = h;
 }
 

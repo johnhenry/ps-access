@@ -192,6 +192,7 @@ ps-access bridge show --config my-map.json    # print the resolved config
 
 ```
 web/access-protocol.mjs   shared, I/O-free protocol (parse/build/CRC/enums) — used by both tools
+web/device-descriptor.mjs shared, pure data: ids, report offsets and profile layout per controller
 web/profile-library.mjs   shared, I/O-free profile sharing + preset library (used by the web tool)
 lib/hid-node.mjs          node-hid transport (Node CLI only)
 web/bridge-core.mjs       PC bridge: pure input->output mapping engine
