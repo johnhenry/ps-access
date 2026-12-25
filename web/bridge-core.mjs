@@ -5,20 +5,18 @@
 // I/O: a "sink" (xdotool, uinput, dry-run…) turns these events into real OS input.
 // This is the reusable heart of the bridge — read once, map anywhere.
 
+import { ACCESS_CONTROLLER, decodeInputReport } from "./device-descriptor.mjs";
+
 // Physical input indices (matches web/controller-render.mjs decodePhysical):
 //   0..7 = perimeter buttons, 8 = center, 9 = stick-click.
-export const PHYS_BUTTONS = 10;
+export const PHYS_BUTTONS = ACCESS_CONTROLLER.input.buttons.length;
 
 // Decode a raw input report (report id ALREADY stripped) into { buttons:Set, axes:[x,y] }.
-// Mirrors decodePhysical: byte 15 bits 0-7 = perimeter; byte 16 bit0 = center, bit1 = stick-click;
-// bytes 0/1 = stick X/Y (0..255, 128 center).
-export function decodeInput(data, deadzone = 0.16) {
-  const buttons = new Set();
-  for (let bit = 0; bit < 8; bit++) if (data[15] & (1 << bit)) buttons.add(bit);
-  if (data[16] & 0x01) buttons.add(8);
-  if (data[16] & 0x02) buttons.add(9);
-  const dz = (v) => (Math.abs(v) < deadzone ? 0 : v);
-  return { buttons, axes: [dz((data[0] - 128) / 128), dz((data[1] - 128) / 128)] };
+// Same decoder as decodePhysical, with offsets from the device descriptor; `deadzone` can be
+// overridden here.
+export function decodeInput(data, deadzone = undefined, device = ACCESS_CONTROLLER) {
+  const { buttons, axes } = decodeInputReport(data, device, deadzone);
+  return { buttons, axes };
 }
 
 // A default, keyboard-oriented mapping: stick drives the arrow keys, the center button

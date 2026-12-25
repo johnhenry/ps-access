@@ -56,6 +56,8 @@ unmodeled fields survive, then round-trip verifying).
 - `--all` runs reads/backups (and `set-active`/`apply`) on **every** connected controller.
 - `--dry-run` previews a write (`set`/`apply`/`restore`/`write-profile`/`copy`/`rename`) as a diff.
 - **Every write auto-backs-up first** to `captures/` and round-trip re-reads to verify.
+- **Unattended use** (a udev rule, a systemd service, NixOS): see [docs/headless-linux.md](docs/headless-linux.md)
+  for permissions, exit codes and example files.
 
 ## Web tool (multiple controllers)
 
@@ -101,6 +103,13 @@ It's driven by the controller's **raw HID input report**, so it reads *physical*
 regardless of remapping: tilt the **stick** to navigate, **center / stick-click = confirm**,
 **any perimeter button = back**, and pressing any physical button lights it up on every render.
 Keyboard works too (arrows / Enter / Backspace).
+
+**Backup before the first save.** The first time you save to a controller after opening the page
+(or after replugging it), the configurator offers to download a backup of the 3 profiles that are on
+it now, before anything is written. You can also save without one, or cancel. The file has the same
+format as `ps-access backup`, so `ps-access restore <file>` writes all 3 back byte for byte, and
+**Library ▸ Import from file** loads one slot's mapping to save again. If the backup can't be read,
+nothing is written.
 
 Unplugging and replugging the controller **reconnects automatically** (no refresh). The
 **Controllers** blade also has a persistent **＋ Connect a controller…** action (activate it with
@@ -192,6 +201,8 @@ ps-access bridge show --config my-map.json    # print the resolved config
 
 ```
 web/access-protocol.mjs   shared, I/O-free protocol (parse/build/CRC/enums) — used by both tools
+web/device-descriptor.mjs shared, pure data: ids, report offsets and profile layout per controller
+web/backup.mjs            shared, I/O-free backup file format + the web's backup-before-first-save rule
 web/profile-library.mjs   shared, I/O-free profile sharing + preset library (used by the web tool)
 lib/hid-node.mjs          node-hid transport (Node CLI only)
 web/bridge-core.mjs       PC bridge: pure input->output mapping engine
@@ -206,10 +217,12 @@ web/hid-capture.html      input-report diagnostics / RE tool
 captures/                 profile backups (created on backup/auto-backup)
 reference/                Jacek Fedoryński’s original web editor — third-party, see reference/NOTICE.md
 PROTOCOL.md               protocol documentation
+docs/headless-linux.md    unattended use on Linux: permissions, exit codes, udev, systemd, NixOS
+examples/                 the udev rules, systemd unit and NixOS module from that page
 ```
 
 ## Safety
 
 Profiles live in 3 on-device slots and are fully recoverable: take a `backup` first, and note
-that writes auto-back-up. Connecting the controller to a PS5 will overwrite these profiles with
-the console’s copies.
+that CLI writes auto-back-up and the web tool offers a backup before its first save. Connecting
+the controller to a PS5 will overwrite these profiles with the console’s copies.

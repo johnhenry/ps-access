@@ -1,0 +1,7 @@
+# Let the person logged in at this machine use the PlayStation Access Controller without root.
+# Install as /etc/udev/rules.d/70-ps-access.rules. The number must stay below 73: the "uaccess"
+# tag is acted on by systemd's 73-seat-late.rules.
+#
+# ATTRS{idVendor}/ATTRS{idProduct} exist only on USB, which is the only connection that carries
+# the profiles.
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0e5f", TAG+="uaccess"

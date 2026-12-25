@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import readline from "node:readline";
 import { pathToFileURL } from "node:url";
+import { ACCESS_CONTROLLER } from "./web/device-descriptor.mjs";
 import { BridgeEngine, decodeInput, DEFAULT_MAPPING } from "./web/bridge-core.mjs";
 import {
   PHYS_LABELS, STICK_MODES, STICK_DIRS, defaultBridgeMap, displayValue, toConfigJSON, keypressToValue,
@@ -109,7 +110,7 @@ async function runLive(opts, engine, sink) {
   console.log(`bridge: ${entry.product} [${entry.index}] -> ${opts.sink}.  Ctrl-C to stop.`);
   device.on("data", (buf) => {
     // node-hid prefixes the report id for numbered reports; the decoder expects it stripped.
-    const d = buf[0] === 0x01 ? buf.subarray(1) : buf;
+    const d = buf[0] === ACCESS_CONTROLLER.input.reportId ? buf.subarray(1) : buf;
     try { sink.apply(engine.update(decodeInput(d))); } catch (e) { console.error("map error:", e.message); }
   });
   device.on("error", (e) => { console.error("device error:", e.message); shutdown(); });

@@ -1,0 +1,6 @@
+# Optional: apply a profile whenever the controller is plugged in (or is present at boot).
+# Install as /etc/udev/rules.d/71-ps-access-apply.rules, next to ps-access-apply@.service.
+#
+# udev kills long-running RUN+= programs, so this only asks systemd to start the service. %k is
+# the node name, for example hidraw3.
+ACTION=="add", SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0e5f", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ps-access-apply@%k.service"

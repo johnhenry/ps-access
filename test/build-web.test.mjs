@@ -31,7 +31,7 @@ test('modules move into v/<hash>/ and every page points at them', () => {
   try {
     assert.match(hash, /^[0-9a-f]{10}$/);
     const dir = join(out, 'v', hash);
-    for (const f of ['xmb.js', 'monitor.js', 'access-protocol.mjs', 'hid-web.mjs', 'controller-render.mjs', 'profile-library.mjs', 'bridge-map.mjs', 'bridge-core.mjs']) {
+    for (const f of ['xmb.js', 'monitor.js', 'access-protocol.mjs', 'device-descriptor.mjs', 'hid-web.mjs', 'controller-render.mjs', 'profile-library.mjs', 'bridge-map.mjs', 'bridge-core.mjs']) {
       assert.ok(existsSync(join(dir, f)), `${f} missing from v/${hash}/`);
       assert.ok(!existsSync(join(out, f)), `${f} also left unversioned at the root`);
     }

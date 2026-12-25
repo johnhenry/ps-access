@@ -75,7 +75,7 @@ as `buildSetActiveCommand(N)`.
 
 Standard zlib/IEEE CRC-32 (poly `0xEDB88320`, init `0xFFFFFFFF`, final XOR `0xFFFFFFFF`),
 computed over the **956 profile bytes** and stored little-endian. Implemented in
-`lib/access-protocol.mjs` (`crc32`).
+`web/access-protocol.mjs` (`crc32`).
 
 ## Profile blob layout (956 bytes)
 
@@ -202,6 +202,10 @@ useful to know before chasing them:
 
 ## Implementation notes
 
+- Every offset, size, report id and opcode on this page is a field of `ACCESS_CONTROLLER` in
+  `web/device-descriptor.mjs`. The codec, the render's input decoder and the PC bridge read them
+  from there. `test/golden/access-controller.json` holds bytes captured before the descriptor
+  existed, so a wrong value fails the tests.
 - `buildProfile()` starts from the previously-read raw bytes when available, so fields this
   tool doesn’t model (UUID, stick sensitivity/deadzone) survive a round trip. jfedor’s editor
   instead rebuilds from scratch, randomizing the UUID and resetting stick tuning to defaults.

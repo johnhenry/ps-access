@@ -9,6 +9,7 @@ import {
 import {
   PRESETS, presetById, fromFileText, toPortable, toFileText, applyPortable, decodeShare, shareURL,
 } from "./web/profile-library.mjs";
+import { backupText } from "./web/backup.mjs";
 
 // node-hid is loaded lazily so offline commands (presets/share/show-share/diff/help) work
 // without it installed. Device commands call loadHid() first (see the dispatcher).
@@ -76,13 +77,7 @@ function autoBackup(device, label) {
 }
 
 function saveBackup(file, raws) {
-  const payload = {
-    device: "PlayStation Access Controller",
-    vidpid: "054c:0e5f",
-    savedAt: new Date().toISOString(),
-    profiles: raws.map((raw, i) => ({ slot: i + 1, rawHex: Buffer.from(raw).toString("hex"), decoded: parseProfile(raw) })),
-  };
-  writeFileSync(file, JSON.stringify(payload, (k, v) => (k === "_raw" ? undefined : v), 2));
+  writeFileSync(file, backupText(raws));
 }
 
 function loadRawFromFile(path, slot) {
@@ -372,6 +367,7 @@ const COMMANDS = {
   // Terminal live input view — the CLI parallel to the Monitor blade.
   async monitor(opts) {
     const { decodeInput } = await import("./web/bridge-core.mjs");
+    const { ACCESS_CONTROLLER } = await import("./web/device-descriptor.mjs");
     if (!process.stdout.isTTY) throw new Error("monitor needs an interactive terminal.");
     const devs = resolveTargets(opts, { write: false }).map((sel) => openController(sel));
     const states = new Map();
@@ -388,7 +384,7 @@ const COMMANDS = {
     console.log(`Live monitor — ${devs.length} controller(s). Ctrl-C to exit.\n`);
     for (const { device, info } of devs) {
       device.on("data", (buf) => {
-        const d = buf[0] === 0x01 ? buf.subarray(1) : buf;
+        const d = buf[0] === ACCESS_CONTROLLER.input.reportId ? buf.subarray(1) : buf;
         const { buttons, axes } = decodeInput(d);
         states.set(info.index, { buttons: [...buttons].sort((x, y) => x - y), axes });
         redraw();

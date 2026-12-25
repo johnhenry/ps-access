@@ -2,7 +2,7 @@
 import {
   VENDOR_ID, PRODUCT_ID, REPORT_ID_CMD, REPORT_ID_DATA, BT_ONLY_REPORT_ID,
   PROFILE_SIZE, PACKETS_PER_PROFILE, buildReadCommand, assembleProfile, buildWritePackets,
-  buildSetActiveCommand,
+  buildSetActiveCommand, REMAINING_OFFSET,
 } from "./access-protocol.mjs";
 
 export function hidSupported() {
@@ -57,9 +57,9 @@ export async function writeProfileRaw(device, profileNumber, profileBytes) {
   if (profileBytes.length < PROFILE_SIZE) throw new Error(`profile must be ${PROFILE_SIZE} bytes`);
   const packets = buildWritePackets(profileNumber, profileBytes);
   for (const pkt of packets) await device.sendFeatureReport(REPORT_ID_CMD, pkt);
-  // Drain post-write status until "remaining" byte (offset 2) is zero.
+  // Drain post-write status until "remaining" byte is zero.
   for (let i = 0; i < 32; i++) {
     const dv = await device.receiveFeatureReport(REPORT_ID_DATA);
-    if (dvToU8(dv)[2] === 0) break;
+    if (dvToU8(dv)[REMAINING_OFFSET] === 0) break;
   }
 }
