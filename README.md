@@ -56,6 +56,8 @@ unmodeled fields survive, then round-trip verifying).
 - `--all` runs reads/backups (and `set-active`/`apply`) on **every** connected controller.
 - `--dry-run` previews a write (`set`/`apply`/`restore`/`write-profile`/`copy`/`rename`) as a diff.
 - **Every write auto-backs-up first** to `captures/` and round-trip re-reads to verify.
+- **Unattended use** (a udev rule, a systemd service, NixOS): see [docs/headless-linux.md](docs/headless-linux.md)
+  for permissions, exit codes and example files.
 
 ## Web tool (multiple controllers)
 
@@ -215,6 +217,8 @@ web/hid-capture.html      input-report diagnostics / RE tool
 captures/                 profile backups (created on backup/auto-backup)
 reference/                Jacek Fedoryński’s original web editor — third-party, see reference/NOTICE.md
 PROTOCOL.md               protocol documentation
+docs/headless-linux.md    unattended use on Linux: permissions, exit codes, udev, systemd, NixOS
+examples/                 the udev rules, systemd unit and NixOS module from that page
 ```
 
 ## Safety

@@ -1,0 +1,23 @@
+# Applies a profile to the Access Controller at /dev/<instance>. Started by
+# 71-ps-access-apply.rules, or by hand: systemctl start ps-access-apply@hidraw3
+# Install as /etc/systemd/system/ps-access-apply@.service.
+#
+# Change PS_ACCESS to the output of `readlink -f "$(command -v ps-access)"`, and add the
+# directory of `node` to PATH if it is somewhere else.
+
+[Unit]
+Description=Apply a PlayStation Access Controller profile (%I)
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=PS_ACCESS=/usr/local/lib/node_modules/ps-access/cli.mjs
+Environment=PROFILE=/etc/ps-access/profile.json
+Environment=SLOT=1
+# Already as wanted: skip, so plugging in does not rewrite the controller every time.
+ExecCondition=/bin/sh -c '! node "$PS_ACCESS" diff "$SLOT" "$PROFILE" --device "/dev/$1" | grep -qF "(no change)"' sh %I
+ExecStart=/bin/sh -c 'exec node "$PS_ACCESS" apply "$PROFILE" "$SLOT" --device "/dev/$1"' sh %I
+# `apply` exits 0 once it has written, whatever the controller then holds. Compare it again so
+# that a mismatch fails the unit.
+ExecStartPost=/bin/sh -c 'node "$PS_ACCESS" diff "$SLOT" "$PROFILE" --device "/dev/$1" | grep -qF "(no change)"' sh %I
+TimeoutStartSec=30
