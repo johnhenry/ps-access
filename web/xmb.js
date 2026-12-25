@@ -13,6 +13,7 @@ import { SYMBOLS, symLabel, nameLabel, M, profileSVG, decodePhysical, PHYS_NAMES
 import {
   PRESETS, toPortable, applyPortable, shareURL, parseShareHash, toFileText, fromFileText,
 } from "./profile-library.mjs";
+import { createBackupGuard } from "./backup.mjs";
 import {
   PHYS_LABELS, STICK_MODES, STICK_DIRS, defaultBridgeMap, keyEventToValue, displayValue,
   toConfigJSON, runCommand,
@@ -35,6 +36,7 @@ let renaming = false;
 let monitorMode = false;   // full-screen live input monitor open
 let monitorArm = false;    // warning/confirm gate shown before entering the monitor
 let warnSel = 0;           // highlighted option on the confirm gate (0 = Start, 1 = Cancel)
+let backupGate = null;     // { device, sel, busy, resolve } while asking for a backup before a first write
 let pendingShare = null;   // a portable profile decoded from the URL hash, awaiting "Apply shared"
 let bridgeMap = loadBridgeMap();  // PC input-bridge mapping edited in the Key Bridge blade
 let capturing = null;      // { kind:"button", idx } | { kind:"stick", dir } while listening for a key
@@ -451,6 +453,8 @@ function describeNav() {
   if (capturing) return "Listening — press a keyboard key to assign, Delete to clear, or Escape to cancel.";
   if (monitorMode) return "Live input monitor open, showing all connected controllers. Press Escape to exit.";
   if (monitorArm) return `Start the live monitor? ${warnSel === 0 ? "Start monitoring" : "Cancel"}, option ${warnSel + 1} of 2. Up or Down to choose, Enter to confirm.`;
+  if (backupGate) return backupGate.busy ? "Reading the controller's profiles for the backup."
+    : `Back up this controller before the first save? ${BACKUP_OPTIONS[backupGate.sel].label}, option ${backupGate.sel + 1} of ${BACKUP_OPTIONS.length}. Up or Down to choose, Enter to confirm.`;
   const cell = focusedCell();
   const where = (cellCtrl(cell) ? controllers[cell.ctrl].name + ", " : "") + cellLabel(cell);
   if (nav.drill) {
@@ -752,9 +756,71 @@ function updateDeviceStatus() {
   const tag = $("#mon-prof"); if (tag) tag.innerHTML = ""; // top-bar profile indicator retired (now inline per lane)
 }
 
+
+// ---- offer a backup before the first write to a controller in this session ----
+const BACKUP_OPTIONS = [
+  { choice: "backup", label: "Download a backup, then save" },
+  { choice: "skip", label: "Save without a backup" },
+  { choice: "cancel", label: "Cancel" },
+];
+function renderBackupSel() {
+  for (const o of document.querySelectorAll("#backup-warn .warn-opt")) {
+    o.classList.toggle("sel", +o.dataset.i === backupGate.sel);
+    o.disabled = backupGate.busy;
+  }
+  announce(describeNav());
+}
+function askForBackup(device) {
+  return new Promise((resolve) => {
+    backupGate = { device, sel: 0, busy: false, resolve };
+    inputEdge.confirm = true; inputEdge.back = true; inputEdge.armDir = true; // swallow the opening press
+    $("#backup-warn").classList.add("show");
+    $("#stage").style.display = "none"; $(".footer").style.display = "none";
+    renderBackupSel();
+  });
+}
+function moveBackupSel(dir) {
+  if (backupGate.busy) return;
+  backupGate.sel = clamp(backupGate.sel + dir, 0, BACKUP_OPTIONS.length - 1);
+  blip(440); renderBackupSel();
+}
+function answerBackup(choice) {
+  if (!backupGate || backupGate.busy) return;
+  backupGate.busy = true; // stays up, taking no input, until the backup has been read
+  if (choice === "backup") { toast("Reading profiles for the backup…"); renderBackupSel(); }
+  backupGate.resolve(choice);
+}
+const pickBackup = () => answerBackup(BACKUP_OPTIONS[backupGate.sel].choice);
+const cancelBackup = () => answerBackup("cancel");
+const beforeWrite = createBackupGuard({
+  ask: askForBackup,
+  async readAll(device) {
+    await ensureOpen(device);
+    const raws = [];
+    for (let s = 1; s <= PROFILE_COUNT; s++) raws.push(await readProfileRaw(device, s)); // the stored profiles, not the edited ones
+    return raws;
+  },
+  download: downloadText,
+});
+// True once it is fine to write to this controller; false if the user cancelled or the backup failed.
+async function readyToWrite(c) {
+  try { return await beforeWrite(c.device, c.name); }
+  catch (e) { toast("Not saved: the backup couldn't be read. " + (e.message || e), 5000); return false; }
+  finally {
+    if (backupGate) {
+      backupGate = null;
+      $("#backup-warn").classList.remove("show");
+      $("#stage").style.display = ""; $(".footer").style.display = "";
+      render();
+    }
+  }
+}
+
 async function saveProfileFor(ci, slot) {
   const c = controllers[ci];
-  if (!c) return;
+  if (c && await readyToWrite(c)) await writeSlot(c, slot);
+}
+async function writeSlot(c, slot) {
   try {
     toast("Saving…");
     await ensureOpen(c.device);
@@ -768,7 +834,9 @@ async function saveProfileFor(ci, slot) {
   } catch (e) { toast("Save failed: " + (e.message || e), 4000); }
 }
 async function saveAll(ci) {
-  for (let s = 0; s < PROFILE_COUNT; s++) await saveProfileFor(ci, s);
+  const c = controllers[ci];
+  if (!c || !await readyToWrite(c)) return;
+  for (let s = 0; s < PROFILE_COUNT; s++) await writeSlot(c, s);
   toast("Saved all profiles", 2500);
 }
 async function reloadFromDevice(ci) {
@@ -955,6 +1023,12 @@ window.addEventListener("keydown", (e) => {
     if (v) finishCapture(v); // null = a modifier on its own; keep listening
     return;
   }
+  if (backupGate) {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") { moveBackupSel(e.key === "ArrowUp" ? -1 : 1); e.preventDefault(); }
+    else if (e.key === "Enter") { pickBackup(); e.preventDefault(); }
+    else if (e.key === "Escape" || e.key === "Backspace") { cancelBackup(); e.preventDefault(); }
+    return;
+  }
   if (helpOpen) { if (e.key === "Escape" || e.key === "?" || e.key === "Backspace") { closeHelp(); e.preventDefault(); } return; } // Enter falls through to activate the focused button
   if (e.key === "?" || ((e.key === "h" || e.key === "H") && !renaming)) { openHelp(); e.preventDefault(); return; }
   if (monitorArm) {
@@ -1048,7 +1122,7 @@ function onInputReport(e) {
   const ci = controllers.findIndex((c) => c.device === e.device);
   if (ci >= 0 && profile && profile - 1 !== controllers[ci]._activeProfile) {
     controllers[ci]._activeProfile = profile - 1;
-    if (!monitorMode && !monitorArm && !nav.drill) render(); // monitor cards re-render themselves
+    if (!monitorMode && !monitorArm && !backupGate && !nav.drill) render(); // monitor cards re-render themselves
   }
   // Unified live input (union of every connected controller) drives highlighting + navigation.
   const m = mergedInput();
@@ -1056,7 +1130,8 @@ function onInputReport(e) {
   phys = m.buttons;
   setGpStatus(true);
   if (monitorMode) { updateMonitor(e.device, buttons, axes, d, profile); return; } // every controller updates its card
-  if (monitorArm) { handleArmInput(m.buttons, m.axes); return; }
+  if (monitorArm) { handleGateInput(m.buttons, m.axes, { move: () => { warnSel = warnSel ? 0 : 1; renderWarnSel(); blip(440); }, pick: pickArm, cancel: cancelArm }); return; }
+  if (backupGate) { handleGateInput(m.buttons, m.axes, { move: moveBackupSel, pick: pickBackup, cancel: cancelBackup }); return; }
   handlePhysInput(m.buttons, m.axes);
   updateLive();
 }
@@ -1084,17 +1159,17 @@ function handlePhysInput(buttons, axes) {
   inputEdge.back = wantBack;
 }
 
-// On the gate: stick up/down moves the highlight, confirm (center/stick-click) picks it,
+// On a confirm gate: stick up/down moves the highlight, confirm (center/stick-click) picks it,
 // any perimeter button cancels outright.
-function handleArmInput(buttons, axes) {
+function handleGateInput(buttons, axes, { move, pick, cancel }) {
   const dir = axes[1] < -0.5 ? -1 : axes[1] > 0.5 ? 1 : 0;       // up/down on the list
-  if (dir && !inputEdge.armDir) { warnSel = warnSel ? 0 : 1; renderWarnSel(); blip(440); }
+  if (dir && !inputEdge.armDir) move(dir);
   inputEdge.armDir = dir !== 0;
   const confirm = buttons.has(8) || buttons.has(9);
   const wantBack = [0, 1, 2, 3, 4, 5, 6, 7].some((i) => buttons.has(i));
-  if (confirm && !inputEdge.confirm) pickArm();
+  if (confirm && !inputEdge.confirm) pick();
   inputEdge.confirm = confirm;
-  if (wantBack && !inputEdge.back) cancelArm();
+  if (wantBack && !inputEdge.back) cancel();
   inputEdge.back = wantBack;
 }
 
@@ -1199,6 +1274,7 @@ function init() {
     // Auto-recover on unplug/replug without a page refresh.
     navigator.hid.addEventListener("disconnect", (e) => {
       waveConnected = false;
+      if (backupGate?.device === e.device) cancelBackup();
       const idx = controllers.findIndex((c) => c.device === e.device);
       if (idx !== -1) {
         e.device.removeEventListener("inputreport", onInputReport);
@@ -1227,6 +1303,9 @@ function init() {
   $("#mon-done").onclick = exitMonitor;
   $("#warn-start").onclick = confirmArm;
   $("#warn-cancel").onclick = cancelArm;
+  for (const o of document.querySelectorAll("#backup-warn .warn-opt")) {
+    o.onclick = () => { if (backupGate && !backupGate.busy) { backupGate.sel = +o.dataset.i; renderBackupSel(); pickBackup(); } };
+  }
   $("#help-close").onclick = closeHelp;
   $("#help-focus").onclick = toggleFocusRing;
   $("#help").addEventListener("click", (e) => { if (e.target.id === "help") closeHelp(); });

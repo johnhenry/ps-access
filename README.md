@@ -102,6 +102,13 @@ regardless of remapping: tilt the **stick** to navigate, **center / stick-click 
 **any perimeter button = back**, and pressing any physical button lights it up on every render.
 Keyboard works too (arrows / Enter / Backspace).
 
+**Backup before the first save.** The first time you save to a controller after opening the page
+(or after replugging it), the configurator offers to download a backup of the 3 profiles that are on
+it now, before anything is written. You can also save without one, or cancel. The file has the same
+format as `ps-access backup`, so `ps-access restore <file>` writes all 3 back byte for byte, and
+**Library ▸ Import from file** loads one slot's mapping to save again. If the backup can't be read,
+nothing is written.
+
 Unplugging and replugging the controller **reconnects automatically** (no refresh). The
 **Controllers** blade also has a persistent **＋ Connect a controller…** action (activate it with
 Enter or a click) to grant or reconnect a controller on demand.
@@ -193,6 +200,7 @@ ps-access bridge show --config my-map.json    # print the resolved config
 ```
 web/access-protocol.mjs   shared, I/O-free protocol (parse/build/CRC/enums) — used by both tools
 web/device-descriptor.mjs shared, pure data: ids, report offsets and profile layout per controller
+web/backup.mjs            shared, I/O-free backup file format + the web's backup-before-first-save rule
 web/profile-library.mjs   shared, I/O-free profile sharing + preset library (used by the web tool)
 lib/hid-node.mjs          node-hid transport (Node CLI only)
 web/bridge-core.mjs       PC bridge: pure input->output mapping engine
@@ -212,5 +220,5 @@ PROTOCOL.md               protocol documentation
 ## Safety
 
 Profiles live in 3 on-device slots and are fully recoverable: take a `backup` first, and note
-that writes auto-back-up. Connecting the controller to a PS5 will overwrite these profiles with
-the console’s copies.
+that CLI writes auto-back-up and the web tool offers a backup before its first save. Connecting
+the controller to a PS5 will overwrite these profiles with the console’s copies.

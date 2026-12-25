@@ -9,6 +9,7 @@ import {
 import {
   PRESETS, presetById, fromFileText, toPortable, toFileText, applyPortable, decodeShare, shareURL,
 } from "./web/profile-library.mjs";
+import { backupText } from "./web/backup.mjs";
 
 // node-hid is loaded lazily so offline commands (presets/share/show-share/diff/help) work
 // without it installed. Device commands call loadHid() first (see the dispatcher).
@@ -76,13 +77,7 @@ function autoBackup(device, label) {
 }
 
 function saveBackup(file, raws) {
-  const payload = {
-    device: "PlayStation Access Controller",
-    vidpid: "054c:0e5f",
-    savedAt: new Date().toISOString(),
-    profiles: raws.map((raw, i) => ({ slot: i + 1, rawHex: Buffer.from(raw).toString("hex"), decoded: parseProfile(raw) })),
-  };
-  writeFileSync(file, JSON.stringify(payload, (k, v) => (k === "_raw" ? undefined : v), 2));
+  writeFileSync(file, backupText(raws));
 }
 
 function loadRawFromFile(path, slot) {
